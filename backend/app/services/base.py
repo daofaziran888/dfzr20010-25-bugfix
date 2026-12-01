@@ -78,8 +78,20 @@ class BaseModuleService:
         pass
 
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+        # 事务前留存旧状态，供提交后的跨模块联动使用（不写入持久化记录）
+        pre = store.find(self.MODULE, entry_id)
+        old_status = pre.get("status") if pre else None
         with store.edit(self.MODULE):
-            return self._run_action(entry_id, action)
+            result = self._run_action(entry_id, action)
+        entry, message = result
+        if entry is not None:
+            # 跨模块联动放在主事务提交后执行，避免嵌套事务用旧快照互相覆盖
+            self._after_commit(entry_id, action, old_status)
+            # 联动可能继续更新本模块记录，返回库中最新版本
+            latest = store.find(self.MODULE, entry_id)
+            if latest is not None:
+                result = (latest, message)
+        return result
 
     def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
@@ -100,13 +112,16 @@ class BaseModuleService:
         cross_error = self._cross_action_validate(entry_id, action, entry)
         if cross_error:
             return None, cross_error
-        old_status = entry.get("status")
         entry["status"] = target
         entry["pending"] = target not in ("已确认", self.STATUS_ORDER[-1])
         entry["abnormal"] = action in self.NEGATIVE_ACTIONS
-        # Cross-module action post hook
-        self._cross_action_post(entry_id, action, entry, old_status)
         return entry, f"{self.ENTITY}已{action}"
+
+    def _after_commit(self, entry_id: int, action: str, old_status: str | None) -> None:
+        # 提交后重新从库中读取，确保钩子内修改落在已提交的记录上
+        fresh = store.find(self.MODULE, entry_id)
+        if fresh is not None:
+            self._cross_action_post(entry_id, action, fresh, old_status)
 
     def _cross_action_validate(self, entry_id: int, action: str, entry: dict[str, Any]) -> str | None:
         """子类可覆盖：动作执行前的跨模块校验。"""

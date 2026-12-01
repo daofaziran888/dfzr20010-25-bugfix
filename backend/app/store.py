@@ -42,8 +42,9 @@ class Store:
             try:
                 yield
                 db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
+                    "INSERT INTO modules(name, records) VALUES(?, ?) "
+                    "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                    (module, json.dumps(records, ensure_ascii=False)),
                 )
             finally:
                 self.active.reset(token)
@@ -55,8 +56,9 @@ class Store:
                 try:
                     yield
                     db.execute(
-                        "UPDATE modules SET records=? WHERE name=?",
-                        (json.dumps(records, ensure_ascii=False), module),
+                        "INSERT INTO modules(name, records) VALUES(?, ?) "
+                        "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                        (module, json.dumps(records, ensure_ascii=False)),
                     )
                 finally:
                     self.active.reset(token)
@@ -305,19 +307,18 @@ class Store:
 
     def write_to_module(self, module: str, records: list[dict]) -> None:
         """将 records 写入某个模块，使用当前活跃事务。"""
+        payload = json.dumps(records, ensure_ascii=False)
+        statement = (
+            "INSERT INTO modules(name, records) VALUES(?, ?) "
+            "ON CONFLICT(name) DO UPDATE SET records=excluded.records"
+        )
         active = self.active.get()
         if active:
             db, _, _ = active
-            db.execute(
-                "UPDATE modules SET records=? WHERE name=?",
-                (json.dumps(records, ensure_ascii=False), module),
-            )
+            db.execute(statement, (module, payload))
         else:
             with closing(self.connect()) as db, db:
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                db.execute(statement, (module, payload))
 
     def read_current(self, module: str) -> list[dict[str, Any]]:
         """通过活跃事务连接读取模块当前数据。"""

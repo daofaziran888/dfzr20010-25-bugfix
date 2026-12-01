@@ -86,9 +86,10 @@ class SportEventService(BaseModuleService):
         if action == "登记赛项":
             event_name = (entry.get("项目名称") or "").strip()
             if event_name:
-                timeline_nodes = list(store.rows("timeline"))
-                for node in timeline_nodes:
-                    if (node.get("关联场次") or "").strip() == event_name:
-                        if node.get("status") == "草稿":
-                            node["status"] = "待确认"
-                            node["pending"] = True
+                with store.edit("timeline"):
+                    timeline_nodes = store.rows("timeline")
+                    for node in timeline_nodes:
+                        if (node.get("关联场次") or "").strip() == event_name:
+                            if node.get("status") == "草稿":
+                                node["status"] = "待确认"
+                                node["pending"] = True

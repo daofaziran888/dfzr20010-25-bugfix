@@ -22,4 +22,7 @@ class EquipmentService(BaseModuleService):
                            old_status: str) -> None:
         """核验器材后将准备状态更新为已就绪。"""
         if action == "核验器材":
-            entry["准备状态"] = "已就绪"
+            with store.edit(self.MODULE):
+                target = store.find(self.MODULE, entry_id)
+                if target is not None:
+                    target["准备状态"] = "已就绪"

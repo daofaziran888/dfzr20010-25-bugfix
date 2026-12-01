@@ -66,10 +66,12 @@ class RefereeService(BaseModuleService):
         if action == "安排执裁":
             event_name = (entry.get("执裁项目") or "").strip()
             if event_name:
-                events = store.cross_read("sport_event")
-                event = next((e for e in events if e.get("项目名称") == event_name), None)
-                if event:
-                    referees = store.cross_read("referee")
+                with store.edit("sport_event"):
+                    events = store.rows("sport_event")
+                    event = next((e for e in events if e.get("项目名称") == event_name), None)
+                    if not event:
+                        return
+                    referees = store.rows("referee")
                     qualified = [
                         r for r in referees
                         if r.get("status") == "已确认"

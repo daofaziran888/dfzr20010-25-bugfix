@@ -74,10 +74,11 @@ class AthleteService(BaseModuleService):
         if action == "登记运动员":
             team_name = (entry.get("所属队伍") or "").strip()
             if team_name:
-                rosters = store.rows("team_roster")
-                for roster in rosters:
-                    if (roster.get("代表队名称") or "").strip() == team_name:
-                        team_id = int(roster.get("id", 0))
-                        actual_count = store.count_athletes_by_team(team_id)
-                        roster["队员人数"] = str(actual_count)
-                        roster["pending"] = True
+                with store.edit("team_roster"):
+                    rosters = store.rows("team_roster")
+                    for roster in rosters:
+                        if (roster.get("代表队名称") or "").strip() == team_name:
+                            team_id = int(roster.get("id", 0))
+                            actual_count = store.count_athletes_by_team(team_id)
+                            roster["队员人数"] = str(actual_count)
+                            roster["pending"] = True

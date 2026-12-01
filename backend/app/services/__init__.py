@@ -12,6 +12,8 @@ from app.services.score_entry import ScoreEntryService
 from app.services.ranking import RankingService
 from app.services.protest import ProtestService
 from app.services.award import AwardService
+from app.services.board_withdrawal import BoardWithdrawalService
+from app.services.award_issuance import AwardIssuanceService
 from app.services.timeline import TimelineService
 from app.services.equipment import EquipmentService
 from app.services.volunteer import VolunteerService
@@ -32,6 +34,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "ranking": RankingService(),
     "protest": ProtestService(),
     "award": AwardService(),
+    "board_withdrawal": BoardWithdrawalService(),
+    "award_issuance": AwardIssuanceService(),
     "timeline": TimelineService(),
     "equipment": EquipmentService(),
     "volunteer": VolunteerService(),

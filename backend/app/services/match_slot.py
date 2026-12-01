@@ -95,13 +95,14 @@ class MatchSlotService(BaseModuleService):
                            old_status: str) -> None:
         if action == "发布赛程":
             # Trigger timeline snapshot update
-            timeline_nodes = list(store.rows("timeline"))
             event_name = (entry.get("所属赛项") or "").strip()
-            for node in timeline_nodes:
-                if (node.get("关联场次") or "").strip() == event_name:
-                    if node.get("status") == "草稿":
-                        node["status"] = "待确认"
-                        node["pending"] = True
+            with store.edit("timeline"):
+                timeline_nodes = store.rows("timeline")
+                for node in timeline_nodes:
+                    if (node.get("关联场次") or "").strip() == event_name:
+                        if node.get("status") == "草稿":
+                            node["status"] = "待确认"
+                            node["pending"] = True
 
     @staticmethod
     def _validate_time_format(time_str: str) -> bool:

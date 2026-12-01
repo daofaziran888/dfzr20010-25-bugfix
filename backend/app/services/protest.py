@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.board_withdrawal import finalize_empty_board
 from app.store import store
 
 
@@ -21,7 +22,7 @@ class ProtestService(BaseModuleService):
     def _cross_create_validate(self, values: dict[str, Any]) -> str | None:
         match_name = (values.get("争议场次") or "").strip()
         if match_name:
-            match_slots = store.cross_read("match_slot")
+            match_slots = store.rows("match_slot")
             match = next((m for m in match_slots if str(m.get("id", "")) == match_name
                          or m.get("所属赛项") == match_name), None)
             if match is None:
@@ -30,7 +31,7 @@ class ProtestService(BaseModuleService):
         # 校验申诉方代表队存在
         protester = (values.get("申诉方") or "").strip()
         if protester:
-            rosters = store.cross_read("team_roster")
+            rosters = store.rows("team_roster")
             roster = next((r for r in rosters if r.get("代表队名称") == protester), None)
             if roster is None:
                 return f"申诉方「{protester}」不是已注册的代表队"
@@ -43,7 +44,7 @@ class ProtestService(BaseModuleService):
         if action == "仲裁申诉":
             match_name = (entry.get("争议场次") or "").strip()
             if match_name:
-                match_slots = store.cross_read("match_slot")
+                match_slots = store.rows("match_slot")
                 # 查找任意状态的场次（已确认或已撤回的都允许仲裁）
                 any_match = next((m for m in match_slots
                                 if m.get("所属赛项") == match_name), None)
@@ -101,6 +102,13 @@ class ProtestService(BaseModuleService):
                 if (r.get("计算依据") or "").strip() == match_name:
                     r["abnormal"] = True
                     r["备注说明"] = f"申诉 {protest_id} 成立，排名待重算"
+
+        # 冻结后该赛项已无有效成绩时，统一执行空榜收尾并出具撤榜回执
+        finalize_empty_board(
+            match_name,
+            reason=f"申诉 {protest_id} 成立，成绩全部冻结",
+            source_ref=f"PROT-{int(protest_id):04d}" if str(protest_id).isdigit() else f"申诉{protest_id}",
+        )
 
     def _unfreeze_scores(self, match_name: str, protest_id: str) -> None:
         """解冻：申诉驳回后恢复成绩和场次状态。"""

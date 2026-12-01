@@ -47,9 +47,11 @@ class TeamRosterService(BaseModuleService):
                            old_status: str) -> None:
         """审核名册后同步更新运动员的总数统计。"""
         if action == "审核名册":
-            team_name = (entry.get("代表队名称") or "").strip()
             actual_count = store.count_athletes_by_team(entry_id)
-            entry["队员人数"] = str(actual_count)
+            with store.edit(self.MODULE):
+                target = store.find(self.MODULE, entry_id)
+                if target is not None:
+                    target["队员人数"] = str(actual_count)
 
     def domain_snapshot(self) -> dict[str, Any]:
         """额外提供队员详细信息。"""
